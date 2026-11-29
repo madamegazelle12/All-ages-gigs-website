@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All Ages Gigs</title>
+<meta name="description" content="Search all-ages gigs, programs and venues across Australia, state by state.">
+<style>
+  :root {
+    --bg: #faf8f5; --surface: #ffffff; --text: #1d1b19; --muted: #6b6560;
+    --line: #e4dfd8; --accent: #c2410c; --accent-soft: #fdeee6;
+    --ok: #15803d; --ok-soft: #e6f4ea; --warn: #a16207; --warn-soft: #fdf6e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161413; --surface: #201d1b; --text: #f2eee9; --muted: #a39b93;
+      --line: #36312d; --accent: #fb923c; --accent-soft: #3a2418;
+      --ok: #4ade80; --ok-soft: #173222; --warn: #facc15; --warn-soft: #332b10;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .controls { display: grid; gap: 12px; margin-bottom: 20px; }
+  .states { display: flex; flex-wrap: wrap; gap: 6px; }
+  .states button { border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  .states button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=search] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--text); font: inherit; }
+  h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+  .count { color: var(--muted); font-weight: normal; font-size: 0.9rem; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 2px; font-size: 1.05rem; }
+  .meta { color: var(--muted); font-size: 0.9rem; }
+  .card p { margin: 8px 0 0; font-size: 0.95rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  a { color: var(--accent); }
+  .empty { color: var(--muted); font-style: italic; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>All Ages Gigs</h1>
+  <p class="sub">Live music across Australia that under 18s can actually get into. Pick a state, or search by artist, venue or town.</p>
+
+  <div class="controls">
+    <div class="states" id="states" role="group" aria-label="Filter by state"></div>
+    <input type="search" id="q" placeholder="Search artist, venue, suburb…" aria-label="Search">
+  </div>
+
+  <h2>Upcoming gigs <span class="count" id="gigCount"></span></h2>
+  <div id="gigs"></div>
+
+  <h2>Regular all-ages programs &amp; venues <span class="count" id="progCount"></span></h2>
+  <div id="programs"></div>
+
+  <footer>
+    Compiled from public listings (The Push, Melbourne Park, Sydney Opera House, Yelo, ausmusicscene and others).
+    Age policies change, so check the ticketing page before you buy. Past gigs hide themselves automatically.
+    Last updated 29 November 2026.
+  </footer>
+</div>
+
+<script>
+const STATES = ["All", "NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"];
+
+// status: "confirmed" = source lists it as all ages; "check" = age policy not confirmed in source
+const GIGS = [
+  { title: "Good Things Festival", state: "QLD", venue: "Brisbane Showgrounds", city: "Brisbane",
+    date: "2026-12-06", status: "check",
+    note: "Limp Bizkit, Simple Plan, Spiritbox and more. Age policy has varied by city in past years.",
+    source: "https://www.thepush.com.au/for-young-people/all-ages-events" },
+  { title: "Spacey Jane", state: "SA", venue: "The Drive", city: "Adelaide",
+    date: "2026-12-06", status: "confirmed",
+    note: "Listed on The Push's all-ages events page.",
+    source: "https://www.thepush.com.au/for-young-people/all-ages-events" },
+  { title: "SUPAGLOO (all-ages concert series)", state: "VIC", venue: "Margaret Court Arena", city: "Melbourne",
+    date: "2026-12-10", status: "confirmed",
+    note: "Inaugural event of a new all-ages concert series at Melbourne Park.",
+    source: "https://www.melbournepark.com.au/news/whats-on-at-melbourne-park-in-december-2026/" },
+  { title: "Dijon", state: "NSW", venue: "Sydney Opera House", city: "Sydney",
+    date: "2026-12-12", end: "2026-12-13", status: "confirmed",
+    note: "Two shows, listed by the Opera House as suitable for all ages.",
+    source: "https://sydneyexpert.com/sydney-in-december/" },
+  { title: "Free all-ages mini festival", state: "VIC", venue: "Sidney Myer Music Bowl", city: "Melbourne",
+    date: null, status: "confirmed",
+    note: "Free event listed by The Push. Date on their page.",
+    source: "https://www.thepush.com.au/for-young-people/all-ages-events" },
+  { title: "James Blake", state: "NSW", venue: "Sydney Opera House Forecourt", city: "Sydney",
+    date: null, status: "confirmed",
+    note: "First Australian shows since 2019, open to all ages. Date on the Opera House site.",
+    source: "https://sydneyexpert.com/sydney-in-december/" },
+];
+
+const PROGRAMS = [
+  { title: "The Push", state: "VIC", where: "Melbourne & regional Victoria",
+    note: "Youth music organisation that runs and lists all-ages gigs, workshops and events year round.",
+    source: "https://www.thepush.com.au/for-young-people/all-ages-events" },
+  { title: "FReeZA", state: "VIC", where: "Councils statewide",
+    note: "Victorian Government program where local councils run drug, alcohol and smoke free gigs for 12 to 25 year olds. Check your council's youth services page." },
+  { title: "Yelo all-ages gig guide", state: "QLD", where: "Brisbane & Queensland",
+    note: "Running guide to Queensland shows that under 18s can attend, including Newstead and New Farm venues.",
+    source: "https://yelo.live/all-ages-gigs-queensland/" },
+  { title: "Lion Arts Factory", state: "SA", where: "Adelaide CBD",
+    note: "Mid-sized venue that regularly hosts all-ages shows alongside 18+ ones. Each listing states the age limit." },
+  { title: "Hyper Festival", state: "WA", where: "Midland, Perth",
+    note: "WA's longest running and largest alcohol-free, all-ages music festival, held annually.",
+    source: "https://www.festivalabroad.com/festivals-in-australia" },
+  { title: "Gang Gang Café", state: "ACT", where: "Downer, Canberra",
+    note: "Small café venue that hosts all-ages gigs (e.g. #1 Dads played an all-ages show there in November 2026).",
+    source: "https://www.ausmusicscene.com.au/news/1-dads-australian-tour-2026" },
+  { title: "National Youth Week", state: "All", where: "Every state & territory",
+    note: "Held every April. Councils across the country put on free all-ages gigs, battle of the bands and youth stages." },
+];
+
+const today = new Date(new Date().toDateString());
+let state = "All";
+let query = "";
+
+function fmt(d) {
+  return new Date(d + "T00:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function matches(item, fields) {
+  if (state !== "All" && item.state !== state && item.state !== "All") return false;
+  if (!query) return true;
+  return fields.some(f => (item[f] || "").toLowerCase().includes(query));
+}
+
+function render() {
+  const gigs = GIGS
+    .filter(g => !g.date || new Date((g.end || g.date) + "T00:00:00") >= today)
+    .filter(g => matches(g, ["title", "venue", "city", "note", "state"]))
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+
+  document.getElementById("gigs").innerHTML = gigs.length ? gigs.map(g => `
+    <div class="card">
+      <h3>${esc(g.title)}</h3>
+      <div class="meta">${g.date ? fmt(g.date) + (g.end ? " to " + fmt(g.end) : "") : "Date TBC"} · ${esc(g.venue)}, ${esc(g.city)} ${esc(g.state)}</div>
+      <p>${esc(g.note)}</p>
+      <div class="tags">
+        ${g.status === "confirmed" ? '<span class="tag ok">All ages per source</span>' : '<span class="tag warn">Check age policy</span>'}
+        ${g.source ? `<a href="${esc(g.source)}" target="_blank" rel="noopener">Source</a>` : ""}
+      </div>
+    </div>`).join("") : `<p class="empty">No upcoming gigs listed for ${state === "All" ? "this search" : state} yet. The programs below run all-ages shows regularly.</p>`;
+  document.getElementById("gigCount").textContent = `(${gigs.length})`;
+
+  const progs = PROGRAMS.filter(p => matches(p, ["title", "where", "note", "state"]));
+  document.getElementById("programs").innerHTML = progs.length ? progs.map(p => `
+    <div class="card">
+      <h3>${esc(p.title)}</h3>
+      <div class="meta">${esc(p.where)} · ${p.state === "All" ? "Nationwide" : esc(p.state)}</div>
+      <p>${esc(p.note)}</p>
+      ${p.source ? `<div class="tags"><a href="${esc(p.source)}" target="_blank" rel="noopener">Visit</a></div>` : ""}
+    </div>`).join("") : '<p class="empty">Nothing matches that search.</p>';
+  document.getElementById("progCount").textContent = `(${progs.length})`;
+}
+
+const statesEl = document.getElementById("states");
+statesEl.innerHTML = STATES.map(s => `<button type="button" data-s="${s}" aria-pressed="${s === state}">${s}</button>`).join("");
+statesEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state = b.dataset.s;
+  statesEl.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
+render();
+</script>
+</body>
+</html>
